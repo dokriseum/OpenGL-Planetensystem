@@ -1,109 +1,70 @@
-#include <stdio.h>
+#include <cstdio>
+#include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
-#include <iostream>
-#include <fstream>
-#include <algorithm>
-using namespace std;
 
-#include <stdlib.h>
-#include <string.h>
-
-#include <GL/glew.h>
+#include <glad/gl.h>
 
 #include "shader.hpp"
 
-GLuint LoadShaders(const char * vertex_file_path,const char * fragment_file_path){
+namespace {
 
-	// Create the shaders
-	GLuint VertexShaderID = glCreateShader(GL_VERTEX_SHADER);
-	GLuint FragmentShaderID = glCreateShader(GL_FRAGMENT_SHADER);
-
-	// Read the Vertex Shader code from the file
-	std::string VertexShaderCode;
-	std::ifstream VertexShaderStream(vertex_file_path, std::ios::in);
-	if(VertexShaderStream.is_open()){
-		std::string Line = "";
-		while(getline(VertexShaderStream, Line))
-			VertexShaderCode += "\n" + Line;
-		VertexShaderStream.close();
-	}else{
-		printf("Impossible to open %s. Are you in the right directory ? Don't forget to read the FAQ !\n", vertex_file_path);
-		getchar();
-		return 0;
-	}
-
-	// Read the Fragment Shader code from the file
-	std::string FragmentShaderCode;
-	std::ifstream FragmentShaderStream(fragment_file_path, std::ios::in);
-	if(FragmentShaderStream.is_open()){
-		std::string Line = "";
-		while(getline(FragmentShaderStream, Line))
-			FragmentShaderCode += "\n" + Line;
-		FragmentShaderStream.close();
-	}
-
-
-
-	GLint Result = GL_FALSE;
-	int InfoLogLength;
-
-
-
-	// Compile Vertex Shader
-	printf("Compiling shader : %s\n", vertex_file_path);
-	char const * VertexSourcePointer = VertexShaderCode.c_str();
-	glShaderSource(VertexShaderID, 1, &VertexSourcePointer , NULL);
-	glCompileShader(VertexShaderID);
-
-	// Check Vertex Shader
-	glGetShaderiv(VertexShaderID, GL_COMPILE_STATUS, &Result);
-	glGetShaderiv(VertexShaderID, GL_INFO_LOG_LENGTH, &InfoLogLength);
-	if ( InfoLogLength > 0 ){
-		std::vector<char> VertexShaderErrorMessage(InfoLogLength+1);
-		glGetShaderInfoLog(VertexShaderID, InfoLogLength, NULL, &VertexShaderErrorMessage[0]);
-		printf("%s\n", &VertexShaderErrorMessage[0]);
-	}
-
-
-
-	// Compile Fragment Shader
-	printf("Compiling shader : %s\n", fragment_file_path);
-	char const * FragmentSourcePointer = FragmentShaderCode.c_str();
-	glShaderSource(FragmentShaderID, 1, &FragmentSourcePointer , NULL);
-	glCompileShader(FragmentShaderID);
-
-	// Check Fragment Shader
-	glGetShaderiv(FragmentShaderID, GL_COMPILE_STATUS, &Result);
-	glGetShaderiv(FragmentShaderID, GL_INFO_LOG_LENGTH, &InfoLogLength);
-	if ( InfoLogLength > 0 ){
-		std::vector<char> FragmentShaderErrorMessage(InfoLogLength+1);
-		glGetShaderInfoLog(FragmentShaderID, InfoLogLength, NULL, &FragmentShaderErrorMessage[0]);
-		printf("%s\n", &FragmentShaderErrorMessage[0]);
-	}
-
-
-
-	// Link the program
-	printf("Linking program\n");
-	GLuint ProgramID = glCreateProgram();
-	glAttachShader(ProgramID, VertexShaderID);
-	glAttachShader(ProgramID, FragmentShaderID);
-	glLinkProgram(ProgramID);
-
-	// Check the program
-	glGetProgramiv(ProgramID, GL_LINK_STATUS, &Result);
-	glGetProgramiv(ProgramID, GL_INFO_LOG_LENGTH, &InfoLogLength);
-	if ( InfoLogLength > 0 ){
-		std::vector<char> ProgramErrorMessage(InfoLogLength+1);
-		glGetProgramInfoLog(ProgramID, InfoLogLength, NULL, &ProgramErrorMessage[0]);
-		printf("%s\n", &ProgramErrorMessage[0]);
-	}
-
-	glDeleteShader(VertexShaderID);
-	glDeleteShader(FragmentShaderID);
-
-	return ProgramID;
+bool leseDatei(const char* pfad, std::string& inhalt) {
+    std::ifstream datei(pfad);
+    if (!datei) return false;
+    std::stringstream ss;
+    ss << datei.rdbuf();
+    inhalt = ss.str();
+    return true;
 }
 
+GLuint kompiliere(GLenum typ, const char* pfad) {
+    std::string quelltext;
+    if (!leseDatei(pfad, quelltext)) {
+        std::fprintf(stderr, "Shader %s kann nicht geoeffnet werden.\n", pfad);
+        return 0;
+    }
+    GLuint id = glCreateShader(typ);
+    const char* q = quelltext.c_str();
+    glShaderSource(id, 1, &q, nullptr);
+    glCompileShader(id);
+    GLint ok = GL_FALSE, laenge = 0;
+    glGetShaderiv(id, GL_COMPILE_STATUS, &ok);
+    glGetShaderiv(id, GL_INFO_LOG_LENGTH, &laenge);
+    if (!ok) {
+        std::vector<char> log(laenge + 1);
+        glGetShaderInfoLog(id, laenge, nullptr, log.data());
+        std::fprintf(stderr, "Fehler in %s:\n%s\n", pfad, log.data());
+        glDeleteShader(id);
+        return 0;
+    }
+    return id;
+}
 
+} // namespace
+
+GLuint LoadShaders(const char* vertexPfad, const char* fragmentPfad) {
+    GLuint vs = kompiliere(GL_VERTEX_SHADER, vertexPfad);
+    GLuint fs = kompiliere(GL_FRAGMENT_SHADER, fragmentPfad);
+    if (!vs || !fs) return 0;
+
+    GLuint programm = glCreateProgram();
+    glAttachShader(programm, vs);
+    glAttachShader(programm, fs);
+    glLinkProgram(programm);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+
+    GLint ok = GL_FALSE, laenge = 0;
+    glGetProgramiv(programm, GL_LINK_STATUS, &ok);
+    glGetProgramiv(programm, GL_INFO_LOG_LENGTH, &laenge);
+    if (!ok) {
+        std::vector<char> log(laenge + 1);
+        glGetProgramInfoLog(programm, laenge, nullptr, log.data());
+        std::fprintf(stderr, "Fehler beim Linken (%s, %s):\n%s\n", vertexPfad, fragmentPfad, log.data());
+        glDeleteProgram(programm);
+        return 0;
+    }
+    return programm;
+}

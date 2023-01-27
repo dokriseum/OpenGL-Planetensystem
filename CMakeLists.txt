@@ -1,47 +1,48 @@
 cmake_minimum_required(VERSION 3.10)
-project(CGTutorial)
-add_executable(${CMAKE_PROJECT_NAME} 
-    src/cpp/CGTutorial.cpp
-    src/cpp/objects.cpp
-    src/cpp/objloader.cpp
-    src/cpp/shader.cpp
-    src/cpp/texture.cpp
-	src/cpp/Applikation.cpp
-	src/cpp/Applikation.h
-	src/cpp/Start.cpp
-	src/cpp/Universumskoerper.h
-	src/cpp/Univerumskoerper.cpp
-	src/cpp/RenderInformation.h
-	src/cpp/RenderInformation.cpp
-		)
-set_property(TARGET ${CMAKE_PROJECT_NAME} PROPERTY CXX_STANDARD 20)
-target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE -Wall)
+project(Planetensystem CXX C)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+add_executable(${CMAKE_PROJECT_NAME}
+  src/cpp/main.cpp
+  src/cpp/Applikation.cpp
+  src/cpp/Universumskoerper.cpp
+  src/cpp/Ephemeriden.cpp
+  src/cpp/Geometrie.cpp
+  src/cpp/shader.cpp
+  src/cpp/texture.cpp
+  src/cpp/bibliotheken.cpp
+)
+if(MSVC)
+  target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE /W3)
+else()
+  target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE -Wall -Wextra)
+endif()
 
 set(OpenGL_GL_PREFERENCE GLVND)
-find_package(OpenGL REQUIRED COMPONENTS OpenGL EGL GLX)
-if(NOT OpenGL_FOUND)
-	message("OpenGL libraries not found")
-endif(NOT OpenGL_FOUND)
+find_package(OpenGL REQUIRED)
 
-add_definitions(-DGLEW_STATIC)
+# GLFW (Fenster, Eingabe) und GLM (Mathematik) liegen in lib/.
+# Als OpenGL-Loader dient glad aus lib/glfw/deps (header-only, OpenGL 3.3).
+set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 add_subdirectory(lib/glfw EXCLUDE_FROM_ALL)
-add_subdirectory(lib/glew EXCLUDE_FROM_ALL)
 add_subdirectory(lib/glm EXCLUDE_FROM_ALL)
 
-target_link_libraries(${CMAKE_PROJECT_NAME}
-  PRIVATE ${OpenGL_LIBRARIES}
-  PRIVATE glfw
-  PRIVATE libglew_static
-  PRIVATE glm
-)
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE OpenGL::GL glfw glm)
 
 configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/include/asset.hpp.in
   ${CMAKE_CURRENT_BINARY_DIR}/include/asset.hpp
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME}
-  PRIVATE ${OpenGL_INCLUDE_DIRS}
-  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
-  PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/include
+target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/include
+  ${CMAKE_CURRENT_BINARY_DIR}/include
+  ${CMAKE_CURRENT_SOURCE_DIR}/lib/glfw/deps
 )
