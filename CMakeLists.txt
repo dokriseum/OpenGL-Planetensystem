@@ -32,9 +32,10 @@ set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 add_subdirectory(lib/glfw EXCLUDE_FROM_ALL)
-add_subdirectory(lib/glm EXCLUDE_FROM_ALL)
+# GLM ist rein header-basiert. Kein add_subdirectory, denn dessen CMakeLists.txt
+# verlangt CMake < 3.5 und wird von CMake 4 abgelehnt.
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE OpenGL::GL glfw glm)
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE OpenGL::GL glfw)
 
 configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/include/asset.hpp.in
@@ -45,4 +46,5 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/include
   ${CMAKE_CURRENT_BINARY_DIR}/include
   ${CMAKE_CURRENT_SOURCE_DIR}/lib/glfw/deps
+  ${CMAKE_CURRENT_SOURCE_DIR}/lib/glm
 )
